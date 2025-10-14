@@ -1,15 +1,10 @@
 import os
 from config import FILE_CHAR_LIMIT
+from functions.get_absolute_path import get_absolute_path
 
 def get_file_content(working_directory, file_path):
     try:
-        full_path = os.path.join(working_directory, file_path)
-        abs_path = os.path.abspath(full_path)
-
-        # return f"wd: {working_directory}, fi_p: {file_path}, ap: {abs_path}, fu_p: {full_path}"
-
-        if not full_path.startswith(working_directory):
-            return f'Error: Cannot read "{file_path}" as it is outside the permitted working directory'
+        abs_path = get_absolute_path(working_directory, file_path)
 
         if not os.path.isfile(abs_path):
             return f'Error: File not found or is not a regular file: "{file_path}"'
