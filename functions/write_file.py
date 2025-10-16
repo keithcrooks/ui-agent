@@ -26,7 +26,7 @@ schema_write_file = types.FunctionDeclaration(
                 type=types.Type.STRING,
                 description="The path of the file to write the contents to, relative to the working directory."
             ),
-            "contents": types.Schema(
+            "content": types.Schema(
                 type=types.Type.STRING,
                 description="The content to write to the file in the specified path",
             ),
