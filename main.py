@@ -24,6 +24,9 @@ def main():
     user_prompt = sys.argv[1]
     verbose = "--verbose" in sys.argv
 
+    if verbose:
+        print(f"User prompt: {user_prompt}")
+
     messages = [
         types.Content(role="user", parts=[types.Part(text=user_prompt)]),
     ]
@@ -55,28 +58,63 @@ All paths you provide should be relative to the working directory. You do not ne
         tools=[available_functions],
     )
 
+    for _ in range(0, 20):
+        try:
+            response_text = generate_content(messages, config, verbose)
+
+            if response_text:
+                print(response_text)
+                break
+        except Exception as e:
+            print(f"Error: {e}")
+
+def generate_content(messages, config, verbose):
     response = client.models.generate_content(
         model='gemini-2.0-flash-001',
         contents=messages,
         config=config,
     )
 
+    messages.extend(append_candidates(response.candidates))
+
     if verbose:
-        print(f"User prompt: {user_prompt}")
-        print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}\nResponse tokens: {response.usage_metadata.candidates_token_count}")
+        print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
+        print(f"Response tokens: {response.usage_metadata.candidates_token_count}")
 
-    if response.function_calls:
-        for function_call in response.function_calls:
-            # print(f"Calling function: {function_call.name}({function_call.args})")
-            function_call_result = call_function(function_call, verbose)
+    if not response.function_calls:
+        return response.text
 
-            if not function_call_result.parts[0].function_response.response:
-                raise Exception(f"Error: There was no response to the function call '{function_call.name}'")
+    messages.extend(run_tool_calls(response.function_calls))
 
-            if verbose:
-                print(f"-> {function_call_result.parts[0].function_response.response}")
+def append_candidates(candidates):
+    new_messages = []
 
-    print(response.text)
+    for candidate in candidates:
+        new_messages.append(candidate.content)
+
+    return new_messages
+
+def run_tool_calls(function_calls, verbose=False):
+    function_responses = []
+
+    for function_call in function_calls:
+        result = call_function(function_call, verbose)
+
+        if (
+            not result.parts
+            or not result.parts[0].function_response.response
+        ):
+            raise Exception(f"There was no response to the function call '{function_call.name}'")
+
+        if verbose:
+            print(f"-> {result.parts[0].function_response.response}")
+
+        function_responses.append(types.Content(role="user", parts=result.parts))
+
+    if not function_responses:
+        raise Exception("no function responses generated, exiting.")
+
+    return function_responses
 
 if __name__ == "__main__":
     main()
