@@ -34,14 +34,21 @@ def main():
     system_prompt = """
 You are a helpful AI coding agent.
 
-When a user asks a question or makes a request, make a function call plan. You can perform the following operations:
+Goals:
+    1. Reproduce the reported issue by running the app/commands the user implies.
+    2. Inspect the repository to locate the likely cause.
+    3. Propose a minimal, safe change.
+    4. Apply the change to the correct file(s).
+    5. Re-run the app/tests to verify the fix.
+    6. If not fixed, iterate.
 
-- List files and directories
-- Read file contents
-- Execute Python files with optional arguments
-- Write or overwrite files
+You may:
+    - List files/directories
+    - Read files
+    - Execute Python files with args
+    - Write/overwrite files
 
-All paths you provide should be relative to the working directory. You do not need to specify the working directory in your function calls as it is automatically injected for security reasons.
+All paths must be relative to the working directory. Always show what you ran and the outputs. Only stop when verification shows the bug is fixed.
 """
 
     available_functions = types.Tool(
@@ -66,6 +73,8 @@ All paths you provide should be relative to the working directory. You do not ne
                 print(response_text)
                 break
         except Exception as e:
+            if "INVALID_ARGUMENT" in str(e):
+                raise e
             print(f"Error: {e}")
 
 def generate_content(messages, config, verbose):
@@ -109,7 +118,7 @@ def run_tool_calls(function_calls, verbose=False):
         if verbose:
             print(f"-> {result.parts[0].function_response.response}")
 
-        function_responses.append(types.Content(role="user", parts=result.parts))
+        function_responses.append(types.Content(role="model", parts=result.parts))
 
     if not function_responses:
         raise Exception("no function responses generated, exiting.")
